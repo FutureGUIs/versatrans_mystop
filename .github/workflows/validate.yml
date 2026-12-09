@@ -22,9 +22,6 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # Icons ship in the integration's brand/ folder rather than the
-          # home-assistant/brands repository.
-          ignore: brands
 
   tests:
     name: Tests

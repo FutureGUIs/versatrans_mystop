@@ -2,6 +2,12 @@
 
 Each version's section becomes the notes of its GitHub release.
 
+## 0.5.2
+
+- The bus location shows **unknown** instead of **unavailable** when there is no position to show, such as between routes when the district has no bus assigned, a hidden stale position, or a clock mismatch. It becomes unavailable only when the district API cannot be reached.
+- **Download diagnostics** exports each student's raw route days and times, the computed schedule and polling state, without names, logins, record IDs, addresses, stop names or coordinates.
+- `hacs.json` lists the countries the district directory covers (US, CA), and the HACS check runs with no skipped checks, as required for the Marketplace default list.
+
 ## 0.5.1
 
 - Student devices link to the school device with `via_device_id`, removing the Home Assistant deprecation warning about `via_device` ahead of its removal in 2027.8.

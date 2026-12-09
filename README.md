@@ -3,7 +3,7 @@
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
 [![Validate](https://github.com/FutureGUIs/versatrans_mystop/actions/workflows/validate.yml/badge.svg)](https://github.com/FutureGUIs/versatrans_mystop/actions/workflows/validate.yml)
 
-Unofficial custom integration for Home Assistant 2026.9 or newer. Version 0.5.1.
+Unofficial custom integration for Home Assistant 2026.9 or newer. Version 0.5.2.
 Connects to a school district's Versatrans My Stop API to provide student devices,
 assigned-bus locations, scheduled stop timestamps, and polling controls. Only Lake
 Orion has been account-tested. Offline tests use synthetic records and minimal HA
@@ -14,11 +14,14 @@ school district.
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace / HACS (recommended)
 
-1. In Home Assistant, open **HACS**, then the three-dot menu > **Custom repositories**.
+Home Assistant 2026.11 and newer include HACS as the built-in **Marketplace**.
+Until this integration is listed there, add it as a custom repository:
+
+1. Open the **Marketplace** (or **HACS** before 2026.11), then the three-dot menu > **Custom repositories**.
 2. Add `https://github.com/FutureGUIs/versatrans_mystop` with type **Integration**.
-3. Search HACS for **Versatrans My Stop**, open it, and select **Download**.
+3. Search for **Versatrans My Stop**, open it, and select **Download**.
 4. Restart Home Assistant.
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=FutureGUIs&repository=versatrans_mystop&category=integration)
@@ -197,11 +200,23 @@ and manual_until. last_local_check
 means a local coordinator check, not proof of a vehicle request. Schedule status
 exposes api_service_days for diagnosing unsupported day notation.
 
+## Diagnostics
+
+**Settings > Devices & services > Versatrans My Stop > three-dot menu >
+Download diagnostics** saves a JSON file for troubleshooting. It contains each
+student's route directions, day codes and stop times exactly as the district
+sends them, the computed schedule and polling state, and the integration's
+options. Only those listed fields are exported: names, the district login,
+student record IDs, addresses, stop names and bus coordinates are left out, and
+students are numbered rather than named.
+
 ## GPS handling
 
 The default stale threshold is 300 seconds. Last-known stale coordinates remain
-visible by default; disable **Keep stale positions visible on the map** to make
-stale trackers unavailable. HA's Map card does not distinguish stale coordinates,
+visible by default; disable **Keep stale positions visible on the map** to hide
+them. A tracker with no position to show (no bus assigned between routes, a
+hidden stale position, or a clock mismatch) reports **unknown**; it becomes
+unavailable only when the district API cannot be reached. HA's Map card does not distinguish stale coordinates,
 so display Last GPS update alongside it. For location-triggered automations,
 require the tracker's gps_status attribute to equal fresh.
 

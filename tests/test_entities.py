@@ -79,13 +79,21 @@ def test_separate_devices_shared_bus(entities):
 def test_stale_visibility_and_failed_fetch(entities):
     _,tracker,_,_=entities;c=coordinator();a=tracker.BusTracker(c,'1')
     assert a.available and a.extra_state_attributes['gps_status']=='stale'
+    assert a.latitude is not None
+    # Hidden stale positions report no location (unknown), not unavailable.
     c.entry.options['show_stale']=False
-    assert not a.available
+    assert a.available and a.latitude is None and a.longitude is None
     c.data['1'].status='fresh'
-    assert a.available
+    assert a.available and a.latitude is not None
+    c.data['1'].status='clock_mismatch'
+    assert a.available and a.latitude is None
     c.last_update_success=False
     assert not a.available
-    assert not tracker.BusTracker(c,'3').available
+    # A student between routes, with no bus position, is unknown rather than unavailable.
+    c.last_update_success=True
+    no_bus=tracker.BusTracker(c,'3')
+    assert c.data['3'].position is None
+    assert no_bus.available and no_bus.latitude is None
 
 def test_all_students_and_dynamic_discovery(entities):
     entity,tracker,_,_=entities;c=coordinator();added=[]

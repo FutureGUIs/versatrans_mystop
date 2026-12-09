@@ -1,13 +1,15 @@
 name: Release
 
 # Publishes a GitHub release (and its tag) whenever the version in
-# manifest.json has no matching v<version> release yet. HACS installs
-# from these releases.
+# manifest.json has no matching v<version> release yet. The Marketplace
+# (HACS) installs from these releases. It runs only after the Validate
+# workflow (hassfest, HACS action, tests) has passed on main, so every
+# release is made from a validated commit.
 on:
-  push:
+  workflow_run:
+    workflows: [Validate]
+    types: [completed]
     branches: [main]
-    paths:
-      - custom_components/versatrans_mystop/manifest.json
   workflow_dispatch:
 
 permissions:
@@ -19,9 +21,14 @@ concurrency:
 
 jobs:
   release:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
 
       - name: Read version from manifest
         id: version
@@ -44,7 +51,7 @@ jobs:
             notes=$(awk -v heading="## ${VERSION}" '$0 == heading {found=1; next} /^## / {found=0} found' CHANGELOG.md | sed '/./,$!d')
           fi
           if [ -n "$notes" ]; then
-            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes "$notes"
+            gh release create "$tag" --target "$SHA" --title "$tag" --notes "$notes"
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
+            gh release create "$tag" --target "$SHA" --title "$tag" --generate-notes
           fi

@@ -275,3 +275,32 @@ def test_session_expiry_still_renews_with_per_bus_isolation():
     c=FakeClient();c.expire=1;data=run(c.fetch(300))
     assert data['1'].polling_status=='polling'
     assert sum(1 for call in c.calls if call[2])==2
+
+
+def test_diagnostics_export_schedules_without_personal_data():
+    import json
+    from types import SimpleNamespace
+    from mystop_test.diagnostics import build_diagnostics
+    c=FakeClient();c.rows=[gps(30)]
+    raw=account()
+    raw['Students'][0].update({'LastName':'Omega','Address':'1 Secret Lane','Routes':[
+        {'Direction':'I','Days':'MTHF','BusStopTime':'07:16:00','StopName':'Corner of Secret St'},
+        {'Direction':'O','Days':'MTWHF','BusStopTime':'14:28:00'}]})
+    async def login(path,body=None,*,login=False):
+        c.calls.append((path,body,login))
+        return raw if login else {'BusData':c.rows}
+    c.request=login
+    data=run(c.fetch(300))
+    entry=SimpleNamespace(data={**CFG,'username':'38101','password':'hunter2','district_name':'Synthetic'},options={'poll_before':15})
+    report=build_diagnostics(SimpleNamespace(client=c,entry=entry,data=data,last_update_success=True))
+    text=json.dumps(report,default=str)
+    for secret in ('Alpha','Beta','Gamma','Omega','Secret','38101','hunter2','secret-session','secret-guid'):
+        assert secret not in text,secret
+    position=data['1'].position
+    assert str(position.latitude) not in text and str(position.longitude) not in text
+    first=report['students']['student_1']
+    assert first['routes'][0]=={'Direction':'I','Days':'MTHF','BusStopTime':'07:16:00'}
+    assert first['plan']['status']=='available' and first['gps_status'] in ('fresh','stale')
+    assert isinstance(first['gps_age_seconds'],int)
+    assert report['entry']['district_name']=='Synthetic' and 'password' not in report['entry']
+    assert set(report['students'])=={'student_1','student_2','student_3'}
