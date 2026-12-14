@@ -20,10 +20,11 @@ DIAGNOSTIC_FIELDS = ("polling_status", "next_polling_window", "schedule_status")
 # Stored states stay machine-readable for automations; strings.json supplies
 # the plain-language text shown in the UI.
 POLLING_STATES = ("polling", "manual_polling", "paused", "request_failed", "outside_window",
-                  "no_matched_vehicle", "schedule_unavailable", "unknown")
+                  "no_matched_vehicle", "schedule_unavailable")
 SCHEDULE_ISSUES = ("unsupported_service_days", "missing_stop_time", "unsupported_direction",
                    "weekdays_assumed")  # most important first
-SCHEDULE_STATES = ("available", "cached_schedule", "missing_schedule", *SCHEDULE_ISSUES, "unknown")
+# An unrecognized value reports None, which Home Assistant shows as unknown.
+SCHEDULE_STATES = ("available", "cached_schedule", "missing_schedule", *SCHEDULE_ISSUES)
 
 
 def schedule_issues(value):
@@ -35,12 +36,7 @@ def schedule_state(value):
     """One state per schedule; several issues show the most important one."""
     if value in SCHEDULE_STATES:
         return value
-    return next(iter(sorted(schedule_issues(value), key=SCHEDULE_ISSUES.index)), "unknown")
-
-
-ICONS = {"vehicle": "mdi:bus-school", "last_seen": "mdi:crosshairs-gps", "morning": "mdi:bus-clock",
-         "afternoon": "mdi:home-clock", "polling_status": "mdi:sync", "next_polling_window": "mdi:calendar-clock",
-         "schedule_status": "mdi:calendar-check"}
+    return next(iter(sorted(schedule_issues(value), key=SCHEDULE_ISSUES.index)), None)
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -55,7 +51,6 @@ class BusSensor(StudentEntity, SensorEntity):
     def __init__(self, coordinator, student_id, key):
         super().__init__(coordinator, student_id, key)
         self.key = key
-        self._attr_icon = ICONS[key]
         self._attr_device_class = None
         if key in DIAGNOSTIC_FIELDS:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -76,7 +71,7 @@ class BusSensor(StudentEntity, SensorEntity):
         if self.key == "last_seen":
             return s.position.timestamp if s.position else None
         if self.key == "polling_status":
-            return s.polling_status if s.polling_status in POLLING_STATES else "unknown"
+            return s.polling_status if s.polling_status in POLLING_STATES else None
         if self.key == "schedule_status":
             return schedule_state(s.schedule_status)
         return getattr(s, self.key)
@@ -114,7 +109,6 @@ class StopTimeSensor(StudentEntity, RestoreSensor):
     def __init__(self, coordinator, student_id, key):
         super().__init__(coordinator, student_id, key)
         self.key = key
-        self._attr_icon = ICONS[key]
         self._schedule = None
         self._preferences = {}
         self._using_cached_rules = False
@@ -153,7 +147,8 @@ class StopTimeSensor(StudentEntity, RestoreSensor):
     def available(self):
         # Stays available through API outages (coordinator data is retained),
         # but a student the district no longer returns becomes unavailable.
-        return self.student is not None and self.native_value is not None
+        # No upcoming stop (for example no afternoon route) is unknown instead.
+        return self.student is not None
 
     @property
     def native_value(self):

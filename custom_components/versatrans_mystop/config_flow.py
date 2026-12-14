@@ -54,7 +54,7 @@ class DistrictConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return "invalid_auth"
         except ApiError as exc:
             # Our fixed messages/status codes contain no credentials or server body.
-            LOGGER.warning("Integration setup failed: %s", str(exc))
+            LOGGER.debug("Integration setup failed: %s", str(exc))
             return exc.code
         return None
 

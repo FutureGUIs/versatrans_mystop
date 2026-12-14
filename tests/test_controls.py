@@ -27,7 +27,9 @@ def controls(monkeypatch):
     def module(name, **attrs):
         mod=types.ModuleType(name);mod.__dict__.update(attrs)
         monkeypatch.setitem(sys.modules,name,mod)
-    class Error(Exception):pass
+    class Error(Exception):
+        def __init__(self,*args,translation_domain=None,translation_key=None,translation_placeholders=None):
+            super().__init__(*args);self.translation_key=translation_key;self.translation_placeholders=translation_placeholders
     class NotReady(Exception):pass
     class Entity:pass
     class CoordinatorEntity(Entity):
@@ -88,10 +90,11 @@ def test_editable_margins_preserve_options_and_apply_without_reload(controls):
     assert c.entry.options['show_stale'] is False
     assert c.refreshes==1 and c.notifications==1
     # HA's separately invoked options listener must not refresh twice.
-    asyncio.run(runtime.async_reload(c.hass,c.entry))
+    asyncio.run(runtime.async_update_listener(c.hass,c.entry))
     assert c.refreshes==1
     for value in (-1,241,2.5,float('nan')):
-        with pytest.raises(Error):asyncio.run(after.async_set_native_value(value))
+        with pytest.raises(Error) as exc:asyncio.run(after.async_set_native_value(value))
+        assert exc.value.translation_key=='invalid_minutes'
     assert len(updates)==1
 
 
@@ -195,3 +198,11 @@ def test_controls_live_on_the_school_device(controls):
         info=entity.device_info
         assert info['identifiers']=={('versatrans_mystop','test_account')}
         assert info['name']=='Synthetic' and info['model']=='School'
+
+
+def test_setup_rejects_a_timezone_home_assistant_cannot_resolve(controls):
+    runtime,_,original,_,Error=controls
+    entry=original.entry;entry.data={**entry.data,'timezone':'Not/AZone'}
+    with pytest.raises(Error) as exc:asyncio.run(runtime.async_setup_entry(original.hass,entry))
+    assert exc.value.translation_key=='invalid_timezone'
+    assert exc.value.translation_placeholders=={'timezone':'Not/AZone'}

@@ -96,7 +96,8 @@ async def async_setup_entry(hass, entry):
     # Resolve the district timezone once; ZoneInfo() can do blocking I/O.
     tz = await dt_util.async_get_time_zone(entry.data["timezone"])
     if tz is None:
-        raise ConfigEntryError(f"Unknown timezone {entry.data['timezone']!r}; remove and re-add the integration")
+        raise ConfigEntryError(translation_domain=DOMAIN, translation_key="invalid_timezone",
+                               translation_placeholders={"timezone": entry.data["timezone"]})
     coordinator = PollingCoordinator(hass, entry, await create_client(hass, entry.data, tz))
     cached = account_snapshot(await coordinator.schedule_store.async_load(), tz)
     coordinator._cached_snapshot = cached
@@ -123,11 +124,12 @@ async def async_setup_entry(hass, entry):
     remove_retired_entities(hass, entry)
     register_school_device(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(async_reload))
+    entry.async_on_unload(entry.add_update_listener(async_update_listener))
     return True
 
 
-async def async_reload(hass, entry):
+async def async_update_listener(hass, entry):
+    """Apply changed options in place, without reloading the entry."""
     await entry.runtime_data.async_options_updated()
 
 

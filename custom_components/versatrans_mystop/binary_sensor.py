@@ -10,7 +10,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class BusBinary(StudentEntity, BinarySensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_icon = "mdi:map-marker-path"
 
     def __init__(self, coordinator, student_id, key):
         super().__init__(coordinator, student_id, key)

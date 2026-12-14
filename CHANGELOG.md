@@ -5,7 +5,12 @@ Each version's section becomes the notes of its GitHub release.
 ## 0.5.3
 
 - The district timezone is resolved once, with Home Assistant's `dt_util.async_get_time_zone`, when the integration starts and when setup validates it. Polling no longer calls `ZoneInfo()` on the event loop, which could do blocking file I/O on every refresh.
-- Setup rejects an unknown timezone with the same **invalid timezone** error as before, using the same helper.
+- Setup rejects an unknown timezone with the same **invalid timezone** error as before, using the same helper. If a saved timezone stops resolving later, the integration shows a translated setup error naming it.
+- **Pickup and drop-off times show unknown, not unavailable, when there is no upcoming stop**, for example a student with only a morning route. They still become unavailable when the district stops returning the student.
+- **Polling status and Schedule status no longer have an "Unknown" option.** An unrecognized value now reports Home Assistant's own unknown state. Automations comparing against `unknown` keep working.
+- Icons moved to `icons.json` (icon translations), and the polling-minutes error is translated. The icons themselves are unchanged.
+- Line endings are LF throughout, with a `.gitattributes` to keep them that way.
+- Internal: the options listener is named for what it does (it applies options without reloading), and a failed setup attempt logs at debug, since the form already shows the error.
 
 ## 0.5.2
 
