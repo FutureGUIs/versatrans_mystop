@@ -3,11 +3,11 @@ import hashlib
 import logging
 import uuid
 from urllib.parse import urlsplit
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
+from homeassistant.util import dt as dt_util
 from .api import AuthError, ApiError
 from .tls import create_client
 from .districts import load_directory
@@ -40,22 +40,21 @@ class DistrictConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return "invalid_url"
         if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
             return "invalid_url"
-        try:
-            ZoneInfo(data["timezone"])
-        except (ZoneInfoNotFoundError, ValueError):
+        tz = await dt_util.async_get_time_zone(data["timezone"])
+        if tz is None:
             return "invalid_timezone"
         if not data["username"].strip() or not data["password"]:
             return "invalid_auth"
         if any(ord(c) > 127 for c in data["password"]):
             return "unsupported_password"
         try:
-            client = await create_client(self.hass, data)
+            client = await create_client(self.hass, data, tz)
             await client.authenticate()
         except AuthError:
             return "invalid_auth"
         except ApiError as exc:
             # Our fixed messages/status codes contain no credentials or server body.
-            LOGGER.warning("Integration setup failed: %s", str(exc))
+            LOGGER.debug("Integration setup failed: %s", str(exc))
             return exc.code
         return None
 

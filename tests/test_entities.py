@@ -5,7 +5,9 @@ import types
 from datetime import datetime, timezone
 from types import SimpleNamespace
 import pytest
+from zoneinfo import ZoneInfo
 from mystop_test.model import Student, Position
+DETROIT=ZoneInfo('America/Detroit')
 
 class DeviceRegistry:
     def __init__(self):self.devices=[]
@@ -116,7 +118,7 @@ def test_sensor_values_and_independent_active_flag(entities):
 
 def test_stop_timestamps_survive_outage_and_advance_to_next_weekday(entities):
     _,_,sensor,_=entities;c=coordinator()
-    c.client=SimpleNamespace(account={'Students':[{'RecordID':1,'Routes':[
+    c.client=SimpleNamespace(tz=DETROIT,account={'Students':[{'RecordID':1,'Routes':[
         {'Direction':'I','PickupTime':'07:53','Days':'MTWHF'},
         {'Direction':'O','DropoffTime':'15:36','Days':'MTWHF'}]}]},
         now=lambda:datetime(2026,10,1,14,tzinfo=timezone.utc))
@@ -139,7 +141,7 @@ def test_stop_timestamps_survive_outage_and_advance_to_next_weekday(entities):
 def test_stop_restore_rules_and_local_timer(entities):
     import asyncio
     _,_,sensor,_=entities;c=coordinator();c.last_update_success=False
-    c.client=SimpleNamespace(account=None, now=lambda:datetime(2026,10,3,16,tzinfo=timezone.utc))
+    c.client=SimpleNamespace(tz=DETROIT,account=None, now=lambda:datetime(2026,10,3,16,tzinfo=timezone.utc))
     entity=sensor.StopTimeSensor(c,'1','morning');entity.hass=object()
     entity.restored_state=SimpleNamespace(attributes={'schedule_cache':{'Routes':[
         {'Direction':'I','BusStopTime':'07:53','Days':'Mon Tue Wed Thu Fri'}]}})
@@ -165,7 +167,7 @@ def test_setup_only_exposes_retained_entities(entities):
 
 def test_schedule_status_exposes_only_day_codes(entities):
     _,_,sensor,_=entities;c=coordinator()
-    c.client=SimpleNamespace(account={'SessionID':'private','Students':[
+    c.client=SimpleNamespace(tz=DETROIT,account={'SessionID':'private','Students':[
         {'RecordID':1,'FirstName':'private','Routes':[{'Days':'MTWHF','Bus':'private'}]},
         {'RecordID':2,'Routes':[{'Days':'Mon'}]}]})
     assert sensor.BusSensor(c,'1','schedule_status').extra_state_attributes=={'api_service_days':['MTWHF'],'schedule_issues':[]}
@@ -206,7 +208,7 @@ def test_frequently_changing_attributes_are_not_recorded(entities):
 
 def test_removed_student_stop_sensor_becomes_unavailable(entities):
     _,_,sensor,_=entities;c=coordinator()
-    c.client=SimpleNamespace(account={'Students':[{'RecordID':1,'Routes':[
+    c.client=SimpleNamespace(tz=DETROIT,account={'Students':[{'RecordID':1,'Routes':[
         {'Direction':'O','DropoffTime':'15:36','Days':'MTWHF'}]}]},
         now=lambda:datetime(2026,10,1,14,tzinfo=timezone.utc))
     stop=sensor.StopTimeSensor(c,'1','afternoon')
@@ -251,12 +253,13 @@ def test_status_sensors_are_enums_with_plain_language_text(entities):
     c.data['1'].schedule_status='cached_schedule'
     assert status.native_value=='cached_schedule'
     c.data['1'].schedule_status='something new'
-    assert status.native_value=='unknown'
+    assert status.native_value is None  # HA shows None as unknown
     polling=sensor.BusSensor(c,'1','polling_status')
     c.data['1'].polling_status='request_failed'
     assert polling.native_value=='request_failed'
     c.data['1'].polling_status='future_value'
-    assert polling.native_value=='unknown'
+    assert polling.native_value is None
+    assert 'unknown' not in polling._attr_options and 'unknown' not in status._attr_options
 
 
 def test_students_are_child_devices_of_the_school(entities):
@@ -267,3 +270,24 @@ def test_students_are_child_devices_of_the_school(entities):
         assert 'via_device' not in info
         assert info['identifiers']=={('versatrans_mystop','entry-test_1')}
         assert info['model']=='Student'
+
+
+def test_stop_sensor_without_a_route_is_unknown_not_unavailable(entities):
+    _,_,sensor,_=entities;c=coordinator()
+    c.client=SimpleNamespace(tz=DETROIT,account={'Students':[{'RecordID':1,'Routes':[
+        {'Direction':'I','PickupTime':'07:53','Days':'MTWHF'}]}]},
+        now=lambda:datetime(2026,10,1,14,tzinfo=timezone.utc))
+    afternoon=sensor.StopTimeSensor(c,'1','afternoon')
+    assert afternoon.available and afternoon.native_value is None
+
+
+def test_icons_come_from_icon_translations(entities):
+    import json
+    from pathlib import Path
+    root=Path(__file__).parents[1]/'custom_components'/'versatrans_mystop'
+    icons=json.loads((root/'icons.json').read_text())['entity']
+    names=json.loads((root/'strings.json').read_text())['entity']
+    assert {p:set(v) for p,v in icons.items()}=={p:set(v) for p,v in names.items()}
+    assert all(i['default'].startswith('mdi:') for p in icons.values() for i in p.values())
+    for path in root.glob('*.py'):
+        assert '_attr_icon' not in path.read_text(),path.name

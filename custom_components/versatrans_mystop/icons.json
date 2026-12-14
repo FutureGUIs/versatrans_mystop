@@ -1,0 +1,56 @@
+{
+  "entity": {
+    "device_tracker": {
+      "bus_location": {
+        "default": "mdi:bus-school"
+      }
+    },
+    "sensor": {
+      "vehicle": {
+        "default": "mdi:bus-school"
+      },
+      "last_seen": {
+        "default": "mdi:crosshairs-gps"
+      },
+      "morning": {
+        "default": "mdi:bus-clock"
+      },
+      "afternoon": {
+        "default": "mdi:home-clock"
+      },
+      "polling_status": {
+        "default": "mdi:sync"
+      },
+      "next_polling_window": {
+        "default": "mdi:calendar-clock"
+      },
+      "schedule_status": {
+        "default": "mdi:calendar-check"
+      }
+    },
+    "binary_sensor": {
+      "active": {
+        "default": "mdi:map-marker-path"
+      }
+    },
+    "button": {
+      "polling_manual": {
+        "default": "mdi:play"
+      },
+      "polling_paused": {
+        "default": "mdi:stop"
+      },
+      "polling_scheduled": {
+        "default": "mdi:calendar-clock"
+      }
+    },
+    "number": {
+      "poll_before": {
+        "default": "mdi:timer-outline"
+      },
+      "poll_after": {
+        "default": "mdi:timer-outline"
+      }
+    }
+  }
+}

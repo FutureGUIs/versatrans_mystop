@@ -104,8 +104,7 @@
           "request_failed": "Bus location request failed",
           "outside_window": "Waiting for the next stop window",
           "no_matched_vehicle": "No bus assigned right now",
-          "schedule_unavailable": "No schedule available",
-          "unknown": "Unknown"
+          "schedule_unavailable": "No schedule available"
         }
       },
       "next_polling_window": {
@@ -120,8 +119,7 @@
           "unsupported_service_days": "Service days not recognized",
           "missing_stop_time": "Stop time missing",
           "unsupported_direction": "Route direction not recognized",
-          "weekdays_assumed": "No service days listed, assuming weekdays",
-          "unknown": "Unknown"
+          "weekdays_assumed": "No service days listed, assuming weekdays"
         }
       }
     },
@@ -148,6 +146,14 @@
       "poll_after": {
         "name": "Polling minutes after stop"
       }
+    }
+  },
+  "exceptions": {
+    "invalid_minutes": {
+      "message": "Enter a whole number of minutes from 0 through 240."
+    },
+    "invalid_timezone": {
+      "message": "Home Assistant does not recognize the district timezone {timezone}. Remove and add the integration again with an IANA timezone, such as America/Detroit."
     }
   }
 }

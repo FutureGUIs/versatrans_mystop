@@ -9,8 +9,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 
 class BusTracker(StudentEntity, TrackerEntity):
-    _attr_icon = "mdi:bus-school"
-
     def __init__(self, coordinator, student_id):
         super().__init__(coordinator, student_id, "bus_location")
 

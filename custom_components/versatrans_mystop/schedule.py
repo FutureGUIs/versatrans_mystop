@@ -2,7 +2,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import re
-from zoneinfo import ZoneInfo
 from .model import get
 from .const import DEFAULT_BEFORE, DEFAULT_AFTER
 
@@ -96,8 +95,8 @@ class Plan:
     next_afternoon: datetime | None = None
 
 
-def plan(student, now, timezone_name, preferences=None, before=DEFAULT_BEFORE, after=DEFAULT_AFTER):
-    tz = ZoneInfo(timezone_name)
+def plan(student, now, tz, preferences=None, before=DEFAULT_BEFORE, after=DEFAULT_AFTER):
+    """tz is the district's resolved tzinfo; resolve it once with dt_util.async_get_time_zone."""
     now = now.astimezone(tz)
     routes = get(student, 'Routes', []) or []
     if not isinstance(routes, list):
@@ -139,9 +138,8 @@ def plan(student, now, timezone_name, preferences=None, before=DEFAULT_BEFORE, a
                 min(upcoming['afternoon']) if upcoming['afternoon'] else None)
 
 
-def schedule_snapshot(student, timezone_name):
+def schedule_snapshot(student, tz):
     """Keep only normalized clock times, direction and named service days."""
-    tz = ZoneInfo(timezone_name)
     rows = get(student, 'Routes', []) or []
     if not isinstance(rows, list):
         return None

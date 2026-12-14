@@ -1,10 +1,12 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 import pytest
+from zoneinfo import ZoneInfo
 from mystop_test.model import position, latest, freshness, password_encode
 from mystop_test.api import DistrictApiClient, AuthError, ApiError, SessionExpired
 
 CFG=dict(url='https://example.invalid/MyStopWebAPI/', username='synthetic', password='synthetic', device_id='test', school_guid='test', timezone='America/Detroit')
+TZ=ZoneInfo('America/Detroit')
 NOW=datetime(2026,9,28,19,36,tzinfo=timezone.utc)
 def gps(age=10, **changes):
     return {'Latitude':42.0,'Longitude':-83.0,'LogTime':(NOW-timedelta(seconds=age)).isoformat(), **changes}
@@ -16,7 +18,7 @@ def account(vehicle='65'):
 
 class FakeClient(DistrictApiClient):
     def __init__(self):
-        super().__init__(None,CFG)
+        super().__init__(None,CFG,TZ)
         self.calls=[]
         self.vehicle='65'
         self.rows=[gps(30),gps(10)]
@@ -36,16 +38,16 @@ class FakeClient(DistrictApiClient):
 def run(coro):return asyncio.run(coro)
 
 def test_timestamp_conversion_and_placeholders():
-    p=position({'Latitude':42.,'Longitude':-83.,'LogTime':'2026-09-28T15:05:12'},'America/Detroit')
+    p=position({'Latitude':42.,'Longitude':-83.,'LogTime':'2026-09-28T15:05:12'},TZ)
     assert p.timestamp.isoformat()=='2026-09-28T19:05:12+00:00'
     for row in [gps(Latitude=0,Longitude=0),gps(LogTime='0001-01-01T00:00:00'),gps(Latitude=float('nan')),gps(Longitude=181),gps(LogTime=None)]:
-        assert position(row,'America/Detroit') is None
+        assert position(row,TZ) is None
 
 def test_freshness_and_newest():
-    p=latest([gps(400),gps(10)],'America/Detroit')
+    p=latest([gps(400),gps(10)],TZ)
     assert freshness(p,NOW,300)=='fresh'
     assert freshness(p,NOW+timedelta(minutes=10),300)=='stale'
-    assert freshness(position(gps(-120),'America/Detroit'),NOW,300)=='clock_mismatch'
+    assert freshness(position(gps(-120),TZ),NOW,300)=='clock_mismatch'
     assert freshness(None,NOW,300)=='no_position'
     with pytest.raises(ValueError):password_encode('nonascii\u2603')
 
@@ -83,7 +85,7 @@ class HTTP:
         self.calls.append((url,kwargs));return Response(self.status,self.payload)
 
 def test_http_empty_body_headers_and_redaction():
-    http=HTTP(payload={'BusData':[]});c=DistrictApiClient(http,CFG);c.sid='session'
+    http=HTTP(payload={'BusData':[]});c=DistrictApiClient(http,CFG,TZ);c.sid='session'
     run(c.request('api/student/recentvehicledata?rpVehicleId=65'))
     _,args=http.calls[-1]
     assert args['data']==b'' and args['headers']['X-SID']=='session'
@@ -96,7 +98,7 @@ def test_http_empty_body_headers_and_redaction():
     with pytest.raises(SessionExpired):run(c.request('tracking',{}))
 
 def test_login_posts_encoded_password_no_old_session():
-    http=HTTP(payload=account());c=DistrictApiClient(http,CFG);c.sid='old'
+    http=HTTP(payload=account());c=DistrictApiClient(http,CFG,TZ);c.sid='old'
     run(c.authenticate())
     _,args=http.calls[-1]
     assert args['json']['Password']==password_encode(CFG['password'])
@@ -105,7 +107,7 @@ def test_login_posts_encoded_password_no_old_session():
 
 @pytest.mark.parametrize('status,code',[(404,'endpoint_not_found'),(429,'rate_limited'),(302,'redirect_error'),(500,'server_error'),(400,'http_error')])
 def test_setup_http_error_categories(status,code):
-    c=DistrictApiClient(HTTP(status,{}),CFG)
+    c=DistrictApiClient(HTTP(status,{}),CFG,TZ)
     with pytest.raises(ApiError) as exc:run(c.request('test',{},login=True))
     assert exc.value.code==code
 
@@ -113,7 +115,7 @@ def test_setup_http_error_categories(status,code):
 def test_safe_exception_categories(failure,code):
     class BrokenHTTP:
         def post(self,*args,**kwargs):raise failure
-    with pytest.raises(ApiError) as exc:run(DistrictApiClient(BrokenHTTP(),CFG).request('test'))
+    with pytest.raises(ApiError) as exc:run(DistrictApiClient(BrokenHTTP(),CFG,TZ).request('test'))
     assert exc.value.code==code
     assert 'private' not in str(exc.value)
 
@@ -121,7 +123,7 @@ def test_explicit_tls_context_sent_to_aiohttp():
     import ssl
     ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     http=HTTP(payload={'BusData':[]})
-    run(DistrictApiClient(http,CFG,ssl_context=ctx).request('test'))
+    run(DistrictApiClient(http,CFG,TZ,ssl_context=ctx).request('test'))
     assert http.calls[0][1]['ssl'] is ctx
 
 
@@ -190,7 +192,7 @@ def test_incomplete_morning_login_does_not_erase_valid_polling_schedule():
 
 
 def test_missing_login_session_is_retryable_and_preserves_existing_account():
-    http=HTTP(payload=account());c=DistrictApiClient(http,CFG)
+    http=HTTP(payload=account());c=DistrictApiClient(http,CFG,TZ)
     run(c.authenticate());previous=c.account
     http.payload={'Students':[]}
     with pytest.raises(ApiError) as exc:run(c.authenticate())
@@ -203,17 +205,17 @@ def test_missing_login_session_is_retryable_and_preserves_existing_account():
 
 def test_restored_schedule_fallback_keeps_live_assignment_and_excludes_removed_students():
     from mystop_test.cache import account_snapshot
-    cached=account_snapshot(account('65'),CFG['timezone'])
+    cached=account_snapshot(account('65'),TZ)
     live=account('99');live['Students']=live['Students'][:1]
     live['Students'][0]['Routes']=[]
-    c=DistrictApiClient(HTTP(payload=live),CFG);c.now=lambda:NOW
+    c=DistrictApiClient(HTTP(payload=live),CFG,TZ);c.now=lambda:NOW
     c.account=cached;c.remember_schedules(cached)
     run(c.authenticate())
     assert set(c.schedule_cache)=={'1'}
     record,using_cache=c.schedule_record(c.account['Students'][0])
     assert using_cache and record['MatchedBusData']['RPVehicleId']=='99'
     assert c.plans()['1'].active and c.plans()['1'].status=='cached_schedule'
-    snapshot=account_snapshot(c.schedule_account(),CFG['timezone'])
+    snapshot=account_snapshot(c.schedule_account(),TZ)
     assert [s['RecordID'] for s in snapshot['Students']]==[1]
     assert snapshot['Students'][0]['Routes']==cached['Students'][0]['Routes']
     assert 'MatchedBusData' not in snapshot['Students'][0]
@@ -221,7 +223,7 @@ def test_restored_schedule_fallback_keeps_live_assignment_and_excludes_removed_s
 
 
 def test_nonempty_unsupported_schedule_does_not_silently_use_cached_rules():
-    live=account();c=DistrictApiClient(HTTP(payload=live),CFG);c.now=lambda:NOW
+    live=account();c=DistrictApiClient(HTTP(payload=live),CFG,TZ);c.now=lambda:NOW
     run(c.authenticate())
     live=account()
     live['Students'][0]['Routes'][0]['Days']='12345'

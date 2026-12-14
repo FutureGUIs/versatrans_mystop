@@ -4,7 +4,7 @@ from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from .control import AccountControl
-from .const import DEFAULT_BEFORE, DEFAULT_AFTER
+from .const import DOMAIN, DEFAULT_BEFORE, DEFAULT_AFTER
 
 WINDOWS = {"poll_before": DEFAULT_BEFORE, "poll_after": DEFAULT_AFTER}
 
@@ -20,7 +20,6 @@ class PollingWindowNumber(AccountControl, NumberEntity):
     _attr_native_max_value = 240
     _attr_native_step = 1
     _attr_mode = NumberMode.BOX
-    _attr_icon = "mdi:timer-outline"
 
     def __init__(self, coordinator, key):
         super().__init__(coordinator, key)
@@ -32,5 +31,5 @@ class PollingWindowNumber(AccountControl, NumberEntity):
 
     async def async_set_native_value(self, value):
         if not isfinite(value) or not 0 <= value <= 240 or int(value) != value:
-            raise HomeAssistantError("Enter a whole number of minutes from 0 through 240")
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="invalid_minutes")
         await self.coordinator.async_change_options({self.key: int(value)})

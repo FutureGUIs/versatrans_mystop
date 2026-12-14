@@ -3,7 +3,7 @@ from .model import get
 from .schedule import schedule_snapshot
 
 
-def account_snapshot(account, timezone_name):
+def account_snapshot(account, tz):
     students = get(account, "Students", []) or []
     if not isinstance(students, list):
         return None
@@ -12,7 +12,7 @@ def account_snapshot(account, timezone_name):
         sid = get(student, "RecordID")
         if isinstance(sid, bool) or not isinstance(sid, (str, int)):
             continue
-        snapshot = schedule_snapshot(student, timezone_name)
+        snapshot = schedule_snapshot(student, tz)
         if snapshot:
             result.append({"RecordID": sid,
                 "FirstName": str(get(student, "FirstName", "") or ""),

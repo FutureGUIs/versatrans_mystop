@@ -6,7 +6,8 @@ import types
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
-from test_protocol import FakeClient
+from zoneinfo import ZoneInfo
+from test_protocol import FakeClient, TZ
 
 
 class DeviceRegistry:
@@ -15,12 +16,20 @@ class DeviceRegistry:
 REGISTRY=DeviceRegistry()
 
 
+async def async_get_time_zone(name):
+    """Stand-in for dt_util.async_get_time_zone: None for an unknown name."""
+    try:return ZoneInfo(name)
+    except (ValueError,KeyError):return None
+
+
 @pytest.fixture
 def controls(monkeypatch):
     def module(name, **attrs):
         mod=types.ModuleType(name);mod.__dict__.update(attrs)
         monkeypatch.setitem(sys.modules,name,mod)
-    class Error(Exception):pass
+    class Error(Exception):
+        def __init__(self,*args,translation_domain=None,translation_key=None,translation_placeholders=None):
+            super().__init__(*args);self.translation_key=translation_key;self.translation_placeholders=translation_placeholders
     class NotReady(Exception):pass
     class Entity:pass
     class CoordinatorEntity(Entity):
@@ -45,8 +54,10 @@ def controls(monkeypatch):
     module('homeassistant.components')
     module('homeassistant.const',Platform=SimpleNamespace(DEVICE_TRACKER='device_tracker',SENSOR='sensor',
         BINARY_SENSOR='binary_sensor',NUMBER='number',BUTTON='button'),EntityCategory=SimpleNamespace(CONFIG='config'))
-    module('homeassistant.exceptions',ConfigEntryAuthFailed=Error,ConfigEntryNotReady=NotReady,HomeAssistantError=Error)
+    module('homeassistant.exceptions',ConfigEntryAuthFailed=Error,ConfigEntryError=Error,ConfigEntryNotReady=NotReady,HomeAssistantError=Error)
     module('homeassistant.helpers.aiohttp_client',async_get_clientsession=lambda hass:None)
+    module('homeassistant.util')
+    module('homeassistant.util.dt',async_get_time_zone=async_get_time_zone)
     module('homeassistant.helpers.update_coordinator',DataUpdateCoordinator=Coordinator,
         UpdateFailed=Error,CoordinatorEntity=CoordinatorEntity)
     module('homeassistant.helpers.device_registry',DeviceInfo=dict,async_get=lambda hass:REGISTRY)
@@ -79,10 +90,11 @@ def test_editable_margins_preserve_options_and_apply_without_reload(controls):
     assert c.entry.options['show_stale'] is False
     assert c.refreshes==1 and c.notifications==1
     # HA's separately invoked options listener must not refresh twice.
-    asyncio.run(runtime.async_reload(c.hass,c.entry))
+    asyncio.run(runtime.async_update_listener(c.hass,c.entry))
     assert c.refreshes==1
     for value in (-1,241,2.5,float('nan')):
-        with pytest.raises(Error):asyncio.run(after.async_set_native_value(value))
+        with pytest.raises(Error) as exc:asyncio.run(after.async_set_native_value(value))
+        assert exc.value.translation_key=='invalid_minutes'
     assert len(updates)==1
 
 
@@ -121,10 +133,10 @@ def test_cached_setup_keeps_live_entities_failed_and_retries(controls,monkeypatc
             if login and login_works:return account()
             raise ApiError('API unavailable','connection_error')
     offline=Offline()
-    async def create(hass,data):return offline
+    async def create(hass,data,tz):return offline
     monkeypatch.setattr(runtime,'create_client',create)
     monkeypatch.setattr(runtime,'remove_retired_entities',lambda *args:None)
-    hass=original.hass;hass.cached=account_snapshot(account(),'America/Detroit')
+    hass=original.hass;hass.cached=account_snapshot(account(),TZ)
     forwarded=[]
     async def forward(entry,platforms):forwarded.extend(platforms)
     hass.config_entries.async_forward_entry_setups=forward
@@ -186,3 +198,11 @@ def test_controls_live_on_the_school_device(controls):
         info=entity.device_info
         assert info['identifiers']=={('versatrans_mystop','test_account')}
         assert info['name']=='Synthetic' and info['model']=='School'
+
+
+def test_setup_rejects_a_timezone_home_assistant_cannot_resolve(controls):
+    runtime,_,original,_,Error=controls
+    entry=original.entry;entry.data={**entry.data,'timezone':'Not/AZone'}
+    with pytest.raises(Error) as exc:asyncio.run(runtime.async_setup_entry(original.hass,entry))
+    assert exc.value.translation_key=='invalid_timezone'
+    assert exc.value.translation_placeholders=={'timezone':'Not/AZone'}
