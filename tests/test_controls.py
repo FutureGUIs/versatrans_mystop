@@ -6,13 +6,20 @@ import types
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
-from test_protocol import FakeClient
+from zoneinfo import ZoneInfo
+from test_protocol import FakeClient, TZ
 
 
 class DeviceRegistry:
     def __init__(self):self.devices=[]
     def async_get_or_create(self,**kwargs):self.devices.append(kwargs);return SimpleNamespace(id=f'device-{len(self.devices)}',**kwargs)
 REGISTRY=DeviceRegistry()
+
+
+async def async_get_time_zone(name):
+    """Stand-in for dt_util.async_get_time_zone: None for an unknown name."""
+    try:return ZoneInfo(name)
+    except (ValueError,KeyError):return None
 
 
 @pytest.fixture
@@ -45,8 +52,10 @@ def controls(monkeypatch):
     module('homeassistant.components')
     module('homeassistant.const',Platform=SimpleNamespace(DEVICE_TRACKER='device_tracker',SENSOR='sensor',
         BINARY_SENSOR='binary_sensor',NUMBER='number',BUTTON='button'),EntityCategory=SimpleNamespace(CONFIG='config'))
-    module('homeassistant.exceptions',ConfigEntryAuthFailed=Error,ConfigEntryNotReady=NotReady,HomeAssistantError=Error)
+    module('homeassistant.exceptions',ConfigEntryAuthFailed=Error,ConfigEntryError=Error,ConfigEntryNotReady=NotReady,HomeAssistantError=Error)
     module('homeassistant.helpers.aiohttp_client',async_get_clientsession=lambda hass:None)
+    module('homeassistant.util')
+    module('homeassistant.util.dt',async_get_time_zone=async_get_time_zone)
     module('homeassistant.helpers.update_coordinator',DataUpdateCoordinator=Coordinator,
         UpdateFailed=Error,CoordinatorEntity=CoordinatorEntity)
     module('homeassistant.helpers.device_registry',DeviceInfo=dict,async_get=lambda hass:REGISTRY)
@@ -121,10 +130,10 @@ def test_cached_setup_keeps_live_entities_failed_and_retries(controls,monkeypatc
             if login and login_works:return account()
             raise ApiError('API unavailable','connection_error')
     offline=Offline()
-    async def create(hass,data):return offline
+    async def create(hass,data,tz):return offline
     monkeypatch.setattr(runtime,'create_client',create)
     monkeypatch.setattr(runtime,'remove_retired_entities',lambda *args:None)
-    hass=original.hass;hass.cached=account_snapshot(account(),'America/Detroit')
+    hass=original.hass;hass.cached=account_snapshot(account(),TZ)
     forwarded=[]
     async def forward(entry,platforms):forwarded.extend(platforms)
     hass.config_entries.async_forward_entry_setups=forward

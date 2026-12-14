@@ -2,7 +2,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from math import isfinite
-from zoneinfo import ZoneInfo
 
 
 def get(obj, key, default=None):
@@ -29,7 +28,8 @@ class Position:
     timestamp: datetime
 
 
-def position(record, district_timezone):
+def position(record, tz):
+    """tz is a resolved tzinfo for timestamps the district sends without an offset."""
     try:
         lat, lon = get(record, "Latitude"), get(record, "Longitude")
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not isfinite(v) for v in (lat, lon)):
@@ -40,14 +40,14 @@ def position(record, district_timezone):
         if stamp.year < 2000:
             return None
         if stamp.tzinfo is None:
-            stamp = stamp.replace(tzinfo=ZoneInfo(district_timezone))
+            stamp = stamp.replace(tzinfo=tz)
         return Position(lat, lon, stamp.astimezone(timezone.utc))
     except (ValueError, TypeError, AttributeError):
         return None
 
 
-def latest(records, district_timezone):
-    valid = [p for r in records if (p := position(r, district_timezone)) is not None]
+def latest(records, tz):
+    valid = [p for r in records if (p := position(r, tz)) is not None]
     return max(valid, key=lambda p: p.timestamp) if valid else None
 
 

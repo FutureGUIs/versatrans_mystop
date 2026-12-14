@@ -29,8 +29,9 @@ def context_for_url(url):
     return complete_chain(context)
 
 
-async def create_client(hass, config):
+async def create_client(hass, config, tz):
+    """tz comes from dt_util.async_get_time_zone, never ZoneInfo on the event loop."""
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
     from .api import DistrictApiClient
     context = await hass.async_add_executor_job(context_for_url, config["url"])
-    return DistrictApiClient(async_get_clientsession(hass), config, ssl_context=context)
+    return DistrictApiClient(async_get_clientsession(hass), config, tz, ssl_context=context)

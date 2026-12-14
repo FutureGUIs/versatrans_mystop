@@ -5,7 +5,9 @@ import types
 from datetime import datetime, timezone
 from types import SimpleNamespace
 import pytest
+from zoneinfo import ZoneInfo
 from mystop_test.model import Student, Position
+DETROIT=ZoneInfo('America/Detroit')
 
 class DeviceRegistry:
     def __init__(self):self.devices=[]
@@ -116,7 +118,7 @@ def test_sensor_values_and_independent_active_flag(entities):
 
 def test_stop_timestamps_survive_outage_and_advance_to_next_weekday(entities):
     _,_,sensor,_=entities;c=coordinator()
-    c.client=SimpleNamespace(account={'Students':[{'RecordID':1,'Routes':[
+    c.client=SimpleNamespace(tz=DETROIT,account={'Students':[{'RecordID':1,'Routes':[
         {'Direction':'I','PickupTime':'07:53','Days':'MTWHF'},
         {'Direction':'O','DropoffTime':'15:36','Days':'MTWHF'}]}]},
         now=lambda:datetime(2026,10,1,14,tzinfo=timezone.utc))
@@ -139,7 +141,7 @@ def test_stop_timestamps_survive_outage_and_advance_to_next_weekday(entities):
 def test_stop_restore_rules_and_local_timer(entities):
     import asyncio
     _,_,sensor,_=entities;c=coordinator();c.last_update_success=False
-    c.client=SimpleNamespace(account=None, now=lambda:datetime(2026,10,3,16,tzinfo=timezone.utc))
+    c.client=SimpleNamespace(tz=DETROIT,account=None, now=lambda:datetime(2026,10,3,16,tzinfo=timezone.utc))
     entity=sensor.StopTimeSensor(c,'1','morning');entity.hass=object()
     entity.restored_state=SimpleNamespace(attributes={'schedule_cache':{'Routes':[
         {'Direction':'I','BusStopTime':'07:53','Days':'Mon Tue Wed Thu Fri'}]}})
@@ -165,7 +167,7 @@ def test_setup_only_exposes_retained_entities(entities):
 
 def test_schedule_status_exposes_only_day_codes(entities):
     _,_,sensor,_=entities;c=coordinator()
-    c.client=SimpleNamespace(account={'SessionID':'private','Students':[
+    c.client=SimpleNamespace(tz=DETROIT,account={'SessionID':'private','Students':[
         {'RecordID':1,'FirstName':'private','Routes':[{'Days':'MTWHF','Bus':'private'}]},
         {'RecordID':2,'Routes':[{'Days':'Mon'}]}]})
     assert sensor.BusSensor(c,'1','schedule_status').extra_state_attributes=={'api_service_days':['MTWHF'],'schedule_issues':[]}
@@ -206,7 +208,7 @@ def test_frequently_changing_attributes_are_not_recorded(entities):
 
 def test_removed_student_stop_sensor_becomes_unavailable(entities):
     _,_,sensor,_=entities;c=coordinator()
-    c.client=SimpleNamespace(account={'Students':[{'RecordID':1,'Routes':[
+    c.client=SimpleNamespace(tz=DETROIT,account={'Students':[{'RecordID':1,'Routes':[
         {'Direction':'O','DropoffTime':'15:36','Days':'MTWHF'}]}]},
         now=lambda:datetime(2026,10,1,14,tzinfo=timezone.utc))
     stop=sensor.StopTimeSensor(c,'1','afternoon')

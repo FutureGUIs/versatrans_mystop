@@ -3,7 +3,8 @@ import pytest
 from mystop_test.schedule import plan, service_days, WEEKDAYS
 from test_protocol import FakeClient, run
 
-TZ='America/Detroit'
+from zoneinfo import ZoneInfo
+TZ=ZoneInfo('America/Detroit')
 def student(days='Mon Tue Wed Thu Fri'):
     return {'Routes':[{'Direction':'I','PickupTime':'07:30 AM','DropoffTime':'08:00 AM','Days':days},
                       {'Direction':'O','PickupTime':'15:00','DropoffTime':'15:36','Days':days}]}
@@ -162,5 +163,5 @@ def test_single_letter_codes_use_h_for_thursday(value,days):
 def test_mthf_morning_pickup_is_next_tuesday():
     # Monday 9:08 PM in Detroit; MTHF includes Tuesday.
     now=datetime(2026,10,27,1,8,tzinfo=timezone.utc)
-    p=plan({'Routes':[{'Direction':'I','BusStopTime':'07:16:00','Days':'MTHF'}]},now,'America/New_York')
+    p=plan({'Routes':[{'Direction':'I','BusStopTime':'07:16:00','Days':'MTHF'}]},now,ZoneInfo('America/New_York'))
     assert p.next_morning.isoformat()=='2026-10-27T07:16:00-04:00'

@@ -5,6 +5,7 @@ import types
 from types import SimpleNamespace
 
 import pytest
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from mystop_test.districts import bundled_directory, parse_directory, load_directory
 
 
@@ -43,6 +44,11 @@ def flow_module(monkeypatch):
     module('homeassistant.core', callback=lambda x:x)
     module('homeassistant.helpers', selector=selectors)
     module('homeassistant.helpers.aiohttp_client', async_get_clientsession=lambda hass:hass.session)
+    async def async_get_time_zone(name):
+        try: return ZoneInfo(name)
+        except (ZoneInfoNotFoundError, ValueError): return None
+    module('homeassistant.util')
+    module('homeassistant.util.dt', async_get_time_zone=async_get_time_zone)
     mod = importlib.import_module('mystop_test.config_flow')
     yield mod
     sys.modules.pop('mystop_test.config_flow', None)
@@ -81,3 +87,20 @@ def test_directory_network_failure_falls_back(flow_module):
     async def executor(func): return func()
     rows, fallback = asyncio.run(load_directory(SimpleNamespace(session=Session(), async_add_executor_job=executor)))
     assert fallback and len(rows) == 316
+
+
+def test_validate_rejects_unknown_timezone_without_zoneinfo(flow_module):
+    flow = flow_module.DistrictConfigFlow()
+    flow.hass = SimpleNamespace(config=SimpleNamespace(time_zone='America/Detroit'))
+    data = {'url': 'https://example.invalid/MyStopWebAPI/', 'school_guid': 'test',
+            'username': 'test', 'password': 'synthetic', 'timezone': 'Not/AZone'}
+    assert asyncio.run(flow.validate(data)) == 'invalid_timezone'
+
+
+def test_integration_never_builds_zoneinfo_itself():
+    """ZoneInfo() can block the event loop; use dt_util.async_get_time_zone."""
+    from pathlib import Path
+    root = Path(__file__).parents[1] / 'custom_components' / 'versatrans_mystop'
+    offenders = [p.name for p in root.glob('*.py')
+                 if 'from zoneinfo' in p.read_text() or 'import zoneinfo' in p.read_text()]
+    assert offenders == []

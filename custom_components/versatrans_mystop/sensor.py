@@ -123,6 +123,10 @@ class StopTimeSensor(StudentEntity, RestoreSensor):
     def district_timezone(self):
         return self.coordinator.entry.data.get("timezone", DEFAULT_TIMEZONE)
 
+    @property
+    def _tz(self):
+        return self.coordinator.client.tz
+
     def _update_schedule(self):
         client = getattr(self.coordinator, "client", None)
         account = getattr(client, "account", None)
@@ -132,7 +136,7 @@ class StopTimeSensor(StudentEntity, RestoreSensor):
             return
         if hasattr(client, "schedule_record"):
             raw, self._using_cached_rules = client.schedule_record(raw)
-        snapshot = schedule_snapshot(raw, self.district_timezone)
+        snapshot = schedule_snapshot(raw, self._tz)
         if snapshot:
             self._schedule = snapshot
             preferences = client.schedule_preferences() if hasattr(client, "schedule_preferences") else get(account, "Preferences") or {}
@@ -143,7 +147,7 @@ class StopTimeSensor(StudentEntity, RestoreSensor):
         self._update_schedule()
         client = getattr(self.coordinator, "client", None)
         now = client.now() if client else datetime.now(timezone.utc)
-        return plan(self._schedule or {}, now, self.district_timezone, self._preferences)
+        return plan(self._schedule or {}, now, self._tz, self._preferences)
 
     @property
     def available(self):
@@ -175,7 +179,7 @@ class StopTimeSensor(StudentEntity, RestoreSensor):
         self._update_schedule()
         if not self._schedule and (state := await self.async_get_last_state()):
             snapshot = state.attributes.get("schedule_cache")
-            self._schedule = schedule_snapshot(snapshot, self.district_timezone)
+            self._schedule = schedule_snapshot(snapshot, self._tz)
             preferences = state.attributes.get("schedule_preferences")
             self._preferences = preferences if isinstance(preferences, dict) else {}
         self.async_on_remove(async_track_time_interval(self.hass, self._async_tick, timedelta(minutes=1)))

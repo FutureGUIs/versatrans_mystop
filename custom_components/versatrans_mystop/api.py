@@ -5,7 +5,6 @@ import socket
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
-from zoneinfo import ZoneInfo
 import aiohttp
 from .model import Student, freshness, get, latest, password_encode
 from .schedule import plan
@@ -32,9 +31,11 @@ class SessionExpired(ApiError):
 
 
 class DistrictApiClient:
-    def __init__(self, session, config, ssl_context=None):
+    def __init__(self, session, config, tz, ssl_context=None):
         self.http = session
         self.config = config
+        # District tzinfo, resolved once off the event loop by the caller.
+        self.tz = tz
         self.ssl_context = ssl_context
         self.sid = None
         self.account = None
@@ -55,7 +56,7 @@ class DistrictApiClient:
         plans = {}
         for student in (get(self.account, "Students", []) or []):
             record, cached = self.schedule_record(student)
-            p = plan(record, self.now(), self.config["timezone"], self.schedule_preferences(),
+            p = plan(record, self.now(), self.tz, self.schedule_preferences(),
                 self.options.get("poll_before", DEFAULT_BEFORE), self.options.get("poll_after", DEFAULT_AFTER))
             if cached:
                 p = replace(p, status="cached_schedule")
@@ -67,7 +68,7 @@ class DistrictApiClient:
 
     def remember_schedules(self, account):
         """Keep valid rules without retaining old bus or session assignments."""
-        snapshot = account_snapshot(account, self.config["timezone"])
+        snapshot = account_snapshot(account, self.tz)
         if snapshot:
             for student in snapshot["Students"]:
                 self.schedule_cache[str(student["RecordID"])] = {"Routes": student["Routes"]}
@@ -156,13 +157,13 @@ class DistrictApiClient:
         self.schedule_cache = {sid: rules for sid, rules in self.schedule_cache.items() if sid in current}
         self.sid, self.account = get(record, "SessionID"), record
         self.authenticated_at = self.now()
-        self.schedule_day = (self.now().astimezone(ZoneInfo(cfg["timezone"])) - timedelta(hours=4)).date()
+        self.schedule_day = (self.now().astimezone(self.tz) - timedelta(hours=4)).date()
 
     async def fetch(self, stale_after):
         # Local coordinator ticks age the GPS data; they do not necessarily call the API.
         self.last_check = self.now()
         self.remember_schedules(self.account)
-        day = (self.now().astimezone(ZoneInfo(self.config["timezone"])) - timedelta(hours=4)).date()
+        day = (self.now().astimezone(self.tz) - timedelta(hours=4)).date()
         refreshed = False
         if self.account is None or self.schedule_day != day:
             await self.authenticate()
@@ -211,7 +212,7 @@ class DistrictApiClient:
                     try:
                         updates[vehicle] = await self.request("api/student/vehicledataEncrypted", {
                         "VehicleId": vehicle,
-                        "RequestTime": self.now().astimezone(ZoneInfo(cfg["timezone"])).replace(tzinfo=None).isoformat(),
+                        "RequestTime": self.now().astimezone(self.tz).replace(tzinfo=None).isoformat(),
                         "UserName": cfg["username"], "UserGuid": get(self.account, "LoginGUID", ""),
                         "Password": password_encode(cfg["password"]), "NeedAuthentication": False,
                         "DeviceId": cfg["device_id"], "SchoolGuid": cfg["school_guid"],
@@ -259,7 +260,7 @@ class DistrictApiClient:
         data = {}
         for raw, bus, route, vehicle in prepared:
             sid = str(get(raw, "RecordID"))
-            pos = latest([bus, *recent.get(vehicle, [])], cfg["timezone"]) if vehicle else None
+            pos = latest([bus, *recent.get(vehicle, [])], self.tz) if vehicle else None
             old = self.previous.get(sid)
             if old and old.vehicle == vehicle and old.position and old.position.timestamp <= now + timedelta(seconds=60) and (pos is None or old.position.timestamp > pos.timestamp):
                 pos = old.position

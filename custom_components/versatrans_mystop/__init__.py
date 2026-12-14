@@ -2,9 +2,10 @@
 from datetime import datetime, timedelta
 import logging
 from homeassistant.const import Platform
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 from .api import ApiError, AuthError
 from .const import DOMAIN, DEFAULT_INTERVAL, DEFAULT_STALE, MANUAL_POLLING_HOURS
 from .tls import create_client
@@ -82,7 +83,7 @@ class PollingCoordinator(DataUpdateCoordinator):
         return data
 
     async def async_store_schedule(self):
-        snapshot = account_snapshot(self.client.schedule_account(), self.entry.data["timezone"])
+        snapshot = account_snapshot(self.client.schedule_account(), self.client.tz)
         if snapshot and snapshot != self._cached_snapshot:
             try:
                 await self.schedule_store.async_save(snapshot)
@@ -92,8 +93,12 @@ class PollingCoordinator(DataUpdateCoordinator):
 
 
 async def async_setup_entry(hass, entry):
-    coordinator = PollingCoordinator(hass, entry, await create_client(hass, entry.data))
-    cached = account_snapshot(await coordinator.schedule_store.async_load(), entry.data["timezone"])
+    # Resolve the district timezone once; ZoneInfo() can do blocking I/O.
+    tz = await dt_util.async_get_time_zone(entry.data["timezone"])
+    if tz is None:
+        raise ConfigEntryError(f"Unknown timezone {entry.data['timezone']!r}; remove and re-add the integration")
+    coordinator = PollingCoordinator(hass, entry, await create_client(hass, entry.data, tz))
+    cached = account_snapshot(await coordinator.schedule_store.async_load(), tz)
     coordinator._cached_snapshot = cached
     if cached:
         coordinator.client.account = cached
@@ -101,7 +106,7 @@ async def async_setup_entry(hass, entry):
     try:
         await coordinator.async_config_entry_first_refresh()
     except ConfigEntryNotReady:
-        usable = account_snapshot(coordinator.client.account, entry.data["timezone"]) or cached
+        usable = account_snapshot(coordinator.client.account, tz) or cached
         if not usable:
             raise
         # Cached records contain no vehicle, GPS or session. Expose their

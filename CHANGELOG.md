@@ -2,6 +2,11 @@
 
 Each version's section becomes the notes of its GitHub release.
 
+## 0.5.3
+
+- The district timezone is resolved once, with Home Assistant's `dt_util.async_get_time_zone`, when the integration starts and when setup validates it. Polling no longer calls `ZoneInfo()` on the event loop, which could do blocking file I/O on every refresh.
+- Setup rejects an unknown timezone with the same **invalid timezone** error as before, using the same helper.
+
 ## 0.5.2
 
 - The bus location shows **unknown** instead of **unavailable** when there is no position to show, such as between routes when the district has no bus assigned, a hidden stale position, or a clock mismatch. It becomes unavailable only when the district API cannot be reached.
