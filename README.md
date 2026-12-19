@@ -36,7 +36,7 @@ Until this integration is listed there, add it as a custom repository:
 ### Setup
 
 1. Add **Versatrans My Stop** under **Settings > Devices & services**.
-2. Choose the district, enter district account credentials, and confirm the district timezone. Lake Orion uses America/Detroit.
+2. Choose the district, enter district account credentials, and confirm the district timezone (it starts as your Home Assistant timezone).
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=versatrans_mystop)
 
@@ -243,7 +243,8 @@ Setup loads the public district directory from
 https://mystopclientlistapi.azurewebsites.net/api/ClientList/getall and uses the
 bundled September 30, 2026 snapshot if unavailable. It contains 316 districts:
 313 HTTPS entries and three HTTP-only entries. HTTP entries cannot submit
-credentials. Manual setup requires a district-confirmed HTTPS URL and GUID.
+credentials. Manual setup requires a district-confirmed HTTPS URL and GUID;
+both fields start empty, so credentials go only to the district you enter.
 The directory is fetched only during new setup and has no timezone field.
 
 For Lake Orion the API base is https://mystop.lok12.org/MyStopWebAPI/.

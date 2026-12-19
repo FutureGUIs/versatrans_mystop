@@ -2,6 +2,12 @@
 
 Each version's section becomes the notes of its GitHub release.
 
+## 0.5.4
+
+- **Manual setup no longer pre-fills a district.** The API URL and district GUID start empty and are required, so credentials go only to the district the user enters. The step description shows an example of each. The unused default URL, GUID and timezone constants are gone.
+- The timezone field on both setup forms is pre-filled with your Home Assistant timezone as a suggestion rather than a schema default, and a value you typed is kept if the form returns with an error.
+- The "endpoint not found" error no longer names a specific district.
+
 ## 0.5.3
 
 - The district timezone is resolved once, with Home Assistant's `dt_util.async_get_time_zone`, when the integration starts and when setup validates it. Polling no longer calls `ZoneInfo()` on the event loop, which could do blocking file I/O on every refresh.

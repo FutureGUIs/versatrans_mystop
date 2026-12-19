@@ -5,7 +5,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.core import callback
 from homeassistant.const import EntityCategory
 from .entity import StudentEntity, setup_students
-from .const import DEFAULT_TIMEZONE, DEFAULT_BEFORE, DEFAULT_AFTER
+from .const import DEFAULT_BEFORE, DEFAULT_AFTER
 from .model import get
 from .schedule import plan, schedule_snapshot
 
@@ -115,7 +115,7 @@ class StopTimeSensor(StudentEntity, RestoreSensor):
 
     @property
     def district_timezone(self):
-        return self.coordinator.entry.data.get("timezone", DEFAULT_TIMEZONE)
+        return self.coordinator.entry.data.get("timezone")
 
     @property
     def _tz(self):
