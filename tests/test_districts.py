@@ -104,3 +104,52 @@ def test_integration_never_builds_zoneinfo_itself():
     offenders = [p.name for p in root.glob('*.py')
                  if 'from zoneinfo' in p.read_text() or 'import zoneinfo' in p.read_text()]
     assert offenders == []
+
+
+def test_manual_setup_assumes_no_district(flow_module):
+    """The URL and GUID have no default, so credentials can only go where the user says."""
+    import voluptuous as vol
+    from mystop_test import const
+    assert not any(hasattr(const, name) for name in ('DEFAULT_URL', 'DEFAULT_SCHOOL', 'DEFAULT_TIMEZONE'))
+
+    async def run():
+        flow = flow_module.DistrictConfigFlow()
+        flow.hass = SimpleNamespace(config=SimpleNamespace(time_zone='America/Chicago'))
+        flow._districts = bundled_directory()
+        flow._directory_fallback = False
+        form = await flow.async_step_user({'district': 'manual'})
+        assert form['step_id'] == 'manual'
+        keys = {str(k): k for k in form['data_schema'].schema}
+        for name in ('url', 'school_guid', 'username'):
+            assert keys[name].default is vol.UNDEFINED
+            assert not (keys[name].description or {}).get('suggested_value')
+        # Only the timezone is pre-filled, from Home Assistant's own setting.
+        assert keys['timezone'].description['suggested_value'] == 'America/Chicago'
+        assert keys['timezone'].default is vol.UNDEFINED
+        assert {'example_url', 'example_guid'} <= set(form['description_placeholders'])
+        # Leaving the URL and GUID empty fails validation instead of filling a district in.
+        with pytest.raises(vol.MultipleInvalid):
+            form['data_schema']({'username': 'test', 'password': 'synthetic', 'timezone': 'America/Chicago'})
+
+        # After an error, the form shows what the user typed, still without defaults.
+        async def validate(data): return 'invalid_auth'
+        flow.validate = validate
+        typed = {'username': 'test', 'password': 'synthetic', 'timezone': 'America/Chicago',
+                 'url': 'https://example.invalid/MyStopWebAPI/', 'school_guid': 'abc'}
+        again = await flow.async_step_manual(typed)
+        assert again['errors']['base'] == 'invalid_auth'
+        keys = {str(k): k for k in again['data_schema'].schema}
+        assert keys['url'].description['suggested_value'] == typed['url']
+        assert keys['url'].default is vol.UNDEFINED
+    asyncio.run(run())
+
+
+def test_translations_have_no_urls_and_match():
+    """hassfest rejects URLs in translation strings; examples go in placeholders."""
+    import json, re
+    from pathlib import Path
+    root = Path(__file__).parents[1] / 'custom_components' / 'versatrans_mystop'
+    strings = (root / 'strings.json').read_text(encoding='utf-8')
+    assert strings == (root / 'translations' / 'en.json').read_text(encoding='utf-8')
+    assert not re.search(r'https?://', strings)
+    assert '{example_url}' in json.loads(strings)['config']['step']['manual']['description']

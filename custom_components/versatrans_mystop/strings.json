@@ -18,7 +18,7 @@
       },
       "manual": {
         "title": "Manual district setup",
-        "description": "Enter the HTTPS district API URL and district GUID, along with your credentials. Confirm the district timezone.",
+        "description": "Enter your district's HTTPS My Stop API URL and district GUID, along with your credentials. Your district's transportation office can provide both. The URL looks like {example_url} and the GUID looks like {example_guid}. Confirm the district timezone; it defaults to your Home Assistant timezone.",
         "data": {
           "username": "Username",
           "password": "Password",
@@ -48,7 +48,7 @@
       "dns_error": "Home Assistant could not resolve the district hostname. Check DNS on the HA host.",
       "connection_error": "Home Assistant could not connect to or read from the district server. Check network access from HA.",
       "invalid_response": "The server returned an unexpected response instead of the expected API data. Check that the URL ends in /MyStopWebAPI/.",
-      "endpoint_not_found": "The login endpoint returned HTTP 404. Check that the URL ends in /MyStopWebAPI/ (Lake Orion uses mystop.lok12.org/MyStopWebAPI/).",
+      "endpoint_not_found": "The login endpoint returned HTTP 404. Check that the URL ends in /MyStopWebAPI/.",
       "redirect_error": "The API returned a redirect. Verify the API URL; credentials were not forwarded.",
       "rate_limited": "The district API is rate-limiting requests (HTTP 429). Wait before retrying.",
       "server_error": "The district API returned an HTTP 5xx server error. The exact status is in the Home Assistant log.",

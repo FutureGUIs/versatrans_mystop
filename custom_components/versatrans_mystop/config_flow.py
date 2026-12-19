@@ -11,21 +11,33 @@ from homeassistant.util import dt as dt_util
 from .api import AuthError, ApiError
 from .tls import create_client
 from .districts import load_directory
-from .const import DOMAIN, NAME, DEFAULT_URL, DEFAULT_SCHOOL, DEFAULT_TIMEZONE, DEFAULT_INTERVAL, DEFAULT_STALE, DEFAULT_BEFORE, DEFAULT_AFTER
+from .const import DOMAIN, NAME, DEFAULT_INTERVAL, DEFAULT_STALE, DEFAULT_BEFORE, DEFAULT_AFTER
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _required(key, d):
+    """Required field that redisplays what the user typed, but never ships a default.
+
+    A suggested value only pre-fills the form; unlike a voluptuous default it is
+    never substituted when the field is left empty.
+    """
+    if d.get(key):
+        return vol.Required(key, description={"suggested_value": d[key]})
+    return vol.Required(key)
 
 
 def schema(defaults=None, manual=True):
     d = defaults or {}
     fields = {
-        vol.Required("username", default=d.get("username", "")): str,
+        _required("username", d): str,
         vol.Required("password"): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
-        vol.Required("timezone", default=d.get("timezone", DEFAULT_TIMEZONE)): str,
+        _required("timezone", d): str,
     }
     if manual:
-        fields[vol.Required("url", default=d.get("url", DEFAULT_URL))] = str
-        fields[vol.Required("school_guid", default=d.get("school_guid", DEFAULT_SCHOOL))] = str
+        # No district is assumed: the URL and GUID must come from the user.
+        fields[_required("url", d)] = str
+        fields[_required("school_guid", d)] = str
     return vol.Schema(fields)
 
 
@@ -108,7 +120,9 @@ class DistrictConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors["base"] = error
         defaults = {"timezone": self.hass.config.time_zone, **(user_input or {})}
         return self.async_show_form(step_id="manual" if manual else "credentials", data_schema=schema(defaults, manual), errors=errors,
-                                    description_placeholders={"district": selected.get("district_name", "")})
+                                    description_placeholders={"district": selected.get("district_name", ""),
+                                                              "example_url": "https://mystop.example.org/MyStopWebAPI/",
+                                                              "example_guid": "01234567-89ab-cdef-0123-456789abcdef"})
 
     async def async_step_reauth(self, entry_data):
         return await self.async_step_reauth_confirm()
