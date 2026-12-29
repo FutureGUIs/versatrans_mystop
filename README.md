@@ -177,9 +177,10 @@ Configuration, applied to all students:
 - **Polling minutes before stop:** default 15.
 - **Polling minutes after stop:** default 30.
 
-Both accept whole minutes from 0 through 240. They are also available in the
-integration options and apply without a reload. Refresh interval is separately
-configurable from 30 through 900 seconds.
+Both accept whole minutes from 0 through 240, and changing them here applies
+without a reload. They are also available in the integration options, along with
+the refresh interval (30 through 900 seconds). Saving changed options there
+reloads the integration.
 
 Three buttons control the whole account:
 

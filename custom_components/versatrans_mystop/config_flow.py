@@ -145,7 +145,9 @@ class DistrictConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return PollingOptionsFlow()
 
 
-class PollingOptionsFlow(config_entries.OptionsFlow):
+class PollingOptionsFlow(config_entries.OptionsFlowWithReload):
+    """Saving changed options reloads the entry; the integration has no update listener."""
+
     async def async_step_init(self, user_input=None):
         if user_input is not None:
             return self.async_create_entry(title="", data={**self.config_entry.options, **user_input})

@@ -81,7 +81,7 @@ def controls(monkeypatch):
 
 
 def test_editable_margins_preserve_options_and_apply_without_reload(controls):
-    runtime,(_,number,_),c,updates,Error=controls
+    _,(_,number,_),c,updates,Error=controls
     before=number.PollingWindowNumber(c,'poll_before');after=number.PollingWindowNumber(c,'poll_after')
     assert before.available and after.available
     assert before.native_value==15 and after.native_value==30
@@ -89,8 +89,8 @@ def test_editable_margins_preserve_options_and_apply_without_reload(controls):
     assert before.native_value==45 and c.client.options['poll_before']==45
     assert c.entry.options['show_stale'] is False
     assert c.refreshes==1 and c.notifications==1
-    # HA's separately invoked options listener must not refresh twice.
-    asyncio.run(runtime.async_update_listener(c.hass,c.entry))
+    # Setting the same value again changes nothing and must not refresh.
+    asyncio.run(before.async_set_native_value(45))
     assert c.refreshes==1
     for value in (-1,241,2.5,float('nan')):
         with pytest.raises(Error) as exc:asyncio.run(after.async_set_native_value(value))
@@ -142,7 +142,9 @@ def test_cached_setup_keeps_live_entities_failed_and_retries(controls,monkeypatc
     hass.config_entries.async_forward_entry_setups=forward
     entry=original.entry
     entry.async_on_unload=lambda callback:None
-    entry.add_update_listener=lambda callback:(lambda:None)
+    # HA warns on reauth when an entry has an update listener; never add one.
+    def no_listener(callback):raise AssertionError('update listener registered')
+    entry.add_update_listener=no_listener
     assert asyncio.run(runtime.async_setup_entry(hass,entry)) is True
     assert entry.runtime_data.last_update_success is False
     assert entry.runtime_data.data['1'].position is None

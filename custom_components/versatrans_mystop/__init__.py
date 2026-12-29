@@ -23,21 +23,17 @@ class PollingCoordinator(DataUpdateCoordinator):
                          update_interval=timedelta(seconds=entry.options.get("scan_interval", DEFAULT_INTERVAL)))
         self.entry = entry
         self.client = client
-        self._applied_options = dict(entry.options)
         self.client.options = dict(entry.options)
         self.schedule_store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.schedule")
         self._cached_snapshot = None
 
     async def async_change_options(self, updates):
-        self.hass.config_entries.async_update_entry(self.entry, options={**self.entry.options, **updates})
-        await self.async_options_updated()
-
-    async def async_options_updated(self):
-        if self._applied_options == dict(self.entry.options):
+        """Apply a polling control in place; the options form reloads the entry instead."""
+        options = {**self.entry.options, **updates}
+        if options == dict(self.entry.options):
             return
-        self._applied_options = dict(self.entry.options)
-        self.client.options = dict(self.entry.options)
-        self.update_interval = timedelta(seconds=self.entry.options.get("scan_interval", DEFAULT_INTERVAL))
+        self.hass.config_entries.async_update_entry(self.entry, options=options)
+        self.client.options = options
         self.async_update_listeners()
         await self.async_request_refresh()
 
@@ -65,8 +61,7 @@ class PollingCoordinator(DataUpdateCoordinator):
             updated = {**options, "polling_mode": "scheduled", "manual_until": None}
             LOGGER.info("Manual polling ended after %s hours; returning to scheduled polling",
                         MANUAL_POLLING_HOURS)
-        # Apply directly so the options listener does not request a second refresh.
-        self._applied_options = dict(updated)
+        # Already inside a refresh, so apply directly without requesting another.
         self.client.options = dict(updated)
         self.hass.config_entries.async_update_entry(self.entry, options=updated)
 
@@ -124,13 +119,7 @@ async def async_setup_entry(hass, entry):
     remove_retired_entities(hass, entry)
     register_school_device(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(async_update_listener))
     return True
-
-
-async def async_update_listener(hass, entry):
-    """Apply changed options in place, without reloading the entry."""
-    await entry.runtime_data.async_options_updated()
 
 
 async def async_unload_entry(hass, entry):
