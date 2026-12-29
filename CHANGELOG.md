@@ -2,6 +2,12 @@
 
 Each version's section becomes the notes of its GitHub release.
 
+## 0.5.5
+
+- Updating an expired password no longer logs a Home Assistant warning about the integration having an update listener. The update listener is gone, and Home Assistant reloads the integration itself after a password update.
+- Saving changed integration options now reloads the integration, which signs in to the district again. The polling buttons and the polling-minutes numbers on the school device still apply immediately, without a reload.
+- The manifest lists a category (public transport), so people can browse for the integration.
+
 ## 0.5.4
 
 - **Manual setup no longer pre-fills a district.** The API URL and district GUID start empty and are required, so credentials go only to the district the user enters. The step description shows an example of each. The unused default URL, GUID and timezone constants are gone.

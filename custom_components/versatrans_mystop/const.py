@@ -1,6 +1,6 @@
 DOMAIN = "versatrans_mystop"
 NAME = "Versatrans My Stop"
-VERSION = "0.5.4"
+VERSION = "0.5.5"
 DEFAULT_INTERVAL = 60
 DEFAULT_STALE = 300
 DEFAULT_BEFORE = 15

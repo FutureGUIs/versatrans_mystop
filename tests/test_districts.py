@@ -40,7 +40,8 @@ def flow_module(monkeypatch):
     selectors = SimpleNamespace(TextSelector=lambda x: str, TextSelectorConfig=dict,
         TextSelectorType=SimpleNamespace(PASSWORD='password'), SelectSelector=lambda x: str,
         SelectSelectorConfig=dict, SelectSelectorMode=SimpleNamespace(DROPDOWN='dropdown'))
-    module('homeassistant', config_entries=SimpleNamespace(ConfigFlow=Flow, OptionsFlow=Flow))
+    module('homeassistant', config_entries=SimpleNamespace(
+        ConfigFlow=Flow, OptionsFlow=Flow, OptionsFlowWithReload=type('OptionsFlowWithReload', (Flow,), {})))
     module('homeassistant.core', callback=lambda x:x)
     module('homeassistant.helpers', selector=selectors)
     module('homeassistant.helpers.aiohttp_client', async_get_clientsession=lambda hass:hass.session)
@@ -153,3 +154,8 @@ def test_translations_have_no_urls_and_match():
     assert strings == (root / 'translations' / 'en.json').read_text(encoding='utf-8')
     assert not re.search(r'https?://', strings)
     assert '{example_url}' in json.loads(strings)['config']['step']['manual']['description']
+
+
+def test_options_form_reloads_through_home_assistant(flow_module):
+    """Without an update listener, saved options only take effect through a reload."""
+    assert issubclass(flow_module.PollingOptionsFlow, flow_module.config_entries.OptionsFlowWithReload)

@@ -1,6 +1,9 @@
 {
   "domain": "versatrans_mystop",
   "name": "Versatrans My Stop",
+  "categories": [
+    "vehicles_transport.public_transport"
+  ],
   "codeowners": [
     "@FutureGUIs"
   ],
@@ -10,5 +13,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/FutureGUIs/versatrans_mystop/issues",
   "requirements": [],
-  "version": "0.5.4"
+  "version": "0.5.5"
 }
